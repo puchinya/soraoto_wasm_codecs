@@ -15,7 +15,7 @@ FLAC、WavPack、Opusのエンコーダーとデコーダーを、形式ごと�
 リリースにあるパッケージを入れる。
 
 ```sh
-npm install https://github.com/puchinya/soraoto_wasm_codecs/releases/download/v0.1.0/soraoto-wasm-codecs-0.1.0.tgz
+npm install https://github.com/puchinya/soraoto_wasm_codecs/releases/download/v0.1.1/soraoto-wasm-codecs-0.1.1.tgz
 ```
 
 ```ts
@@ -77,3 +77,15 @@ npm test
 ## ライセンス
 
 このリポジトリのコードはMIT、元のライブラリは3条項BSDである。[`LICENSE`](LICENSE)にすべてを載せる。配布するときは、これを添える。
+
+どのWASMにも、カスタムセクションとしてライセンスが入っている。WASMだけを取り出しても、何の条件で使えるかが分かる。
+
+| セクション | 中身 |
+|---|---|
+| `licenses` | SPDXの式(`MIT AND BSD-3-Clause`) |
+| `license-text` | このリポジトリと、そのWASMに入っているライブラリの、ライセンスの全文 |
+
+```ts
+const [text] = WebAssembly.Module.customSections(module, "license-text");
+console.log(new TextDecoder().decode(text));
+```

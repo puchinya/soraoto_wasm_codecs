@@ -1,6 +1,6 @@
 {
   "name": "soraoto-wasm-codecs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "FLAC, WavPack and Opus for browsers and Node.js, as small WebAssembly modules",
   "license": "MIT AND BSD-3-Clause",
   "repository": "github:puchinya/soraoto_wasm_codecs",

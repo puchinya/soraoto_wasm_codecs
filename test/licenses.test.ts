@@ -15,6 +15,17 @@ test("no file has a copyleft license", () => {
   assert.deepEqual(files.filter((f) => COPYLEFT.test(read(f))), []);
 });
 
+test("every module carries its licenses", () => {
+  const plain = (s: string) => s.replace(/\s+/g, " ").trim(), { license } = JSON.parse(read("package.json")) as { license: string };
+  for (const codec of CODECS) {
+    const module = new WebAssembly.Module(readFileSync(path.join(root, `dist/${codec}.wasm`))), of = (name: string) => WebAssembly.Module.customSections(module, name).map((b) => new TextDecoder().decode(b));
+    assert.deepEqual(of("licenses"), [license]);
+    const [text, ...more] = of("license-text"); assert.equal(more.length, 0);
+    for (const part of [read("LICENSE").split(/^-{20,}$/m)[0], ...CODECS.filter((c) => c === codec).map((c) => read(`${c}/COPYING`))]) assert(plain(text).includes(plain(part)), codec);
+    for (const other of CODECS) assert.equal(text.includes(`(${other}.wasm)`), other === codec);
+  }
+});
+
 test("LICENSE has the text of every library", () => {
   const plain = (s: string) => s.replace(/\s+/g, " ").trim(), all = plain(read("LICENSE"));
   for (const codec of CODECS) assert(all.includes(plain(read(`${codec}/COPYING`))), codec);
