@@ -1,0 +1,21 @@
+// What is taken from others has the licenses that `LICENSE` gives.
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url)), CODECS = ["flac", "wavpack", "opus"], read = (file: string) => readFileSync(path.join(root, file), "latin1");
+/** The releases of the libraries also hold programs with licenses that ask for more, such as those of `flac`. */
+const COPYLEFT = /\b[AL]?GPL|\bMPL\b|GNU\s+(Affero|Lesser|Library|General)|Free Software Foundation|Mozilla Public/;
+
+test("no file has a copyleft license", () => {
+  const files = [...CODECS, "libc"].flatMap((folder) => readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(root, path.join(f.parentPath, f.name))));
+  assert(files.length > 100);
+  assert.deepEqual(files.filter((f) => COPYLEFT.test(read(f))), []);
+});
+
+test("LICENSE has the text of every library", () => {
+  const plain = (s: string) => s.replace(/\s+/g, " ").trim(), all = plain(read("LICENSE"));
+  for (const codec of CODECS) assert(all.includes(plain(read(`${codec}/COPYING`))), codec);
+});
