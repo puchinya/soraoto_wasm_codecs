@@ -1,0 +1,8 @@
+flac/src/** linguist-vendored -text
+flac/include/** linguist-vendored -text
+wavpack/src/** linguist-vendored -text
+wavpack/include/** linguist-vendored -text
+opus/src/** linguist-vendored -text
+opus/celt/** linguist-vendored -text
+opus/silk/** linguist-vendored -text
+opus/include/** linguist-vendored -text
