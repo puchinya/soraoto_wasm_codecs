@@ -15,29 +15,33 @@ FLAC、WavPack、Opusのエンコーダーとデコーダーを、形式ごと�
 リリースにあるパッケージを入れる。
 
 ```sh
-npm install https://github.com/puchinya/soraoto_wasm_codecs/releases/download/v0.1.1/soraoto-wasm-codecs-0.1.1.tgz
+npm install https://github.com/puchinya/soraoto_wasm_codecs/releases/download/v0.2.0/soraoto-wasm-codecs-0.2.0.tgz
 ```
 
 ```ts
-import { Decoder, Encoder } from "soraoto-wasm-codecs";
+import { Codec, Decoder, Encoder } from "soraoto-wasm-codecs";
 
-const module = await WebAssembly.compileStreaming(fetch("flac.wasm"));
+const codec = new Codec(await WebAssembly.compileStreaming(fetch("flac.wasm")));
+codec.info; // { name: "FLAC", bitDepths: [16, 24], tags: ["TITLE", "ARTIST", …], … }
 
-const encoder = new Encoder(module, { sampleRate: 48000, channels: 2, bitDepth: 24, frames }, (bytes, at) => { /* ファイルのatの位置へ書く */ });
+const encoder = new Encoder(codec, { sampleRate: 48000, channels: 2, bitDepth: 24, frames, tags: { TITLE: "題名", ARTIST: "名前" } }, (bytes, at) => { /* ファイルのatの位置へ書く */ });
 encoder.encode(samples); // 何回に分けてもよい。合計がframesになること
 encoder.end();
+encoder.close();
 
-const decoder = new Decoder(module, file);
+const decoder = new Decoder(codec, file);
 decoder.info; // { sampleRate, channels, bitDepth, float, frames }
 for (let part; (part = decoder.read()); ) { /* … */ }
+decoder.close();
 ```
 
+- 1つの`Codec`で、いくつものファイルを同時に書き、読める。
 - サンプルは、チャンネルを交互に並べる。16、24ビットは`Int32Array`、32ビットは`Float32Array`とする。
 - `frames`は正確な長さで、エンコードの前に要る。
 - FLACは、最後にファイルの先頭をもう一度書く。ほかは順に書く。
-- `Encoder`と`Decoder`は、1つで1ファイルを扱う。処理は呼び出したスレッドで行うので、画面のあるページではWorkerで使う。
+- 処理は呼び出したスレッドで行うので、画面のあるページではWorkerで使う。
 - できないことと、壊れたファイルは例外になる。
-- `CODECS`に、形式ごとの拡張子、メディアタイプ、使えるビット深度がある。
+- 形式ごとに何ができるかは、WASMのカスタムセクション`codec`と、`flac.json`などの同じ内容のファイルにある。WASMを読み込む前に選択肢を示すときは、JSONを使う。
 
 共通のインターフェースの仕様は[`docs/specs/codec-interface.md`](docs/specs/codec-interface.md)にある。Cの宣言は[`codec.h`](codec.h)である。JavaScriptを使わずに、ほかの言語から直接呼んでもよい。
 
@@ -59,6 +63,8 @@ npm test
 
 - `docs/specs/codec-interface.md`: 共通のインターフェースの仕様
 - `codec.h`: 共通のインターフェースのCの宣言
+- `common.h`: どの形式にも同じ部分(メモリ、UTF-8、タグの決まり)
+- `codec.ts`: 形式ごとにできること
 - `flac/`、`wavpack/`、`opus/`: 元のライブラリのうち使うファイル(変更なし)と、共通のインターフェースにする`codec.c`
 - `libc/`: ライブラリが使う、Cの標準ライブラリの一部
 - `src/`: JavaScriptのインターフェース

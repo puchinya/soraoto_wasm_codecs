@@ -92,4 +92,5 @@ FROM_PAGE(log2, (double x), x)
 FROM_PAGE(cosh, (double x), x)
 FROM_PAGE(atan2, (double x, double y), x, y)
 FROM_PAGE(pow, (double x, double y), x, y)
-double exp2(double x) { return pow(2, x); }
+/** Not by `pow`, which the compiler would turn into a call of this again. */
+double exp2(double x) { return page_pow(2, x); }

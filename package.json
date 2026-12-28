@@ -1,11 +1,11 @@
 {
   "name": "soraoto-wasm-codecs",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "FLAC, WavPack and Opus for browsers and Node.js, as small WebAssembly modules",
   "license": "MIT AND BSD-3-Clause",
   "repository": "github:puchinya/soraoto_wasm_codecs",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./flac.wasm": "./dist/flac.wasm", "./wavpack.wasm": "./dist/wavpack.wasm", "./opus.wasm": "./dist/opus.wasm" },
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./flac.wasm": "./dist/flac.wasm", "./wavpack.wasm": "./dist/wavpack.wasm", "./opus.wasm": "./dist/opus.wasm", "./flac.json": "./dist/flac.json", "./wavpack.json": "./dist/wavpack.json", "./opus.json": "./dist/opus.json" },
   "files": ["dist", "LICENSE", "README.md"],
   "scripts": {
     "build": "node build.ts && tsc -p .",

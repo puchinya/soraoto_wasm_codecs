@@ -1,9 +1,10 @@
 // Builds dist/<name>.wasm. The C libraries of their authors stay as they are, with a small part of a C library below them.
 import { execFile } from "node:child_process";
-import { appendFile, mkdir, readFile, readdir } from "node:fs/promises";
+import { appendFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { INFO } from "./codec.ts";
 
 const here = import.meta.dirname, run = promisify(execFile);
 const CODECS: Record<string, { sources: string[]; flags: string[] }> = {
@@ -45,7 +46,7 @@ for (const [name, { sources, flags }] of Object.entries(CODECS)) {
   const files = ["codec.c", "../libc/libc.c", ...(await Promise.all(sources.map(async (d) => (await readdir(path.join(cwd, d))).filter((f) => f.endsWith(".c")).map((f) => `${d}/${f}`)))).flat()];
   const made = files.map((f) => path.join(objects, `${f.replace(/\W/g, "_")}.o`));
   files.forEach((f, i) => jobs.push(() => run(cc, ["--target=wasm32-unknown-unknown", "-nostdlibinc", "-I../libc", ...flags, "-O3", "-msimd128", "-mbulk-memory", "-fno-math-errno", "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden", "-w", "-c", f, "-o", made[i]], { cwd })));
-  links.push(async () => { await run(ld, ["--no-entry", "--gc-sections", "--error-limit=0", "--strip-all", "-z", "stack-size=1048576", ...made, "-o", path.join(out, `${name}.wasm`)]); await appendFile(path.join(out, `${name}.wasm`), await licenses(name)); });
+  links.push(async () => { await run(ld, ["--no-entry", "--gc-sections", "--error-limit=0", "--strip-all", "-z", "stack-size=1048576", ...made, "-o", path.join(out, `${name}.wasm`)]); await appendFile(path.join(out, `${name}.wasm`), Buffer.concat([section("codec", JSON.stringify(INFO[name])), await licenses(name)])); await writeFile(path.join(out, `${name}.json`), `${JSON.stringify(INFO[name], null, 2)}\n`); });
 }
 const next = jobs.values();
 await Promise.all(Array.from({ length: availableParallelism() }, async () => { for (const job of next) await job(); }));
