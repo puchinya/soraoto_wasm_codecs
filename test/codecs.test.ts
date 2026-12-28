@@ -41,6 +41,17 @@ test("all modules have the same interface", () => {
   for (const f of FORMATS) { assert.deepEqual(names(modules[f]), names(modules.flac)); assert.ok(WebAssembly.Module.imports(modules[f]).every((i) => ["page", "math"].includes(i.module))); }
 });
 
+test("the modules have what the specification names", () => {
+  const spec = readFileSync(new URL("../docs/specs/codec-interface.md", import.meta.url), "utf8"), named = (heading: string) => [...spec.split(`${heading}\n`)[1].split(/^#/m)[0].matchAll(/^\| `(\w+)` \|/gm)].map((m) => m[1]).sort();
+  const own = named("## モジュールが提供するもの"), page = named("### `page`"), math = named("### `math`");
+  const used = { page: new Set<string>(), math: new Set<string>() };
+  for (const f of FORMATS) {
+    assert.deepEqual(WebAssembly.Module.exports(modules[f]).map((e) => e.name).sort(), own);
+    for (const i of WebAssembly.Module.imports(modules[f])) used[i.module as "page"].add(i.name);
+  }
+  assert.deepEqual([...used.page].sort(), page); for (const name of used.math) assert.ok(math.includes(name), name);
+});
+
 test("lossless files give the same samples", () => {
   for (const format of FORMATS.filter((f) => CODECS[f].lossless)) for (const bitDepth of CODECS[format].bitDepths) for (const channels of [1, 2]) for (const [sampleRate, frames] of [[44100, 30000], [192000, 70001], [48000, 1], [8000, 4096]]) {
     const options = { sampleRate, channels, bitDepth, frames, title: "曲" }, samples = sound(options), file = write(format, options, samples), back = read(format, file);
@@ -79,6 +90,8 @@ test("what cannot be done is an error", () => {
     for (const other of FORMATS) if (other !== f) assert.throws(() => new Decoder(modules[other], file), `${other} read ${f}`);
     const broken = file.slice(); broken[file.length >> 1] ^= 255;
     assert.throws(() => read(f, broken), `broken ${f}`);
+    assert.throws(() => read(f, file.slice(0, file.length * 0.7)), `${f} without its end`);
+    for (const bitDepth of [8, 16, 24, 32]) if (!CODECS[f].bitDepths.includes(bitDepth as 16)) assert.throws(() => new Encoder(modules[f], { ...own, bitDepth: bitDepth as 16 }, () => {}), RangeError, `${f} ${bitDepth}`);
   }
 });
 

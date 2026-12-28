@@ -12,7 +12,7 @@ static FLAC__StreamEncoderWriteStatus written(const FLAC__StreamEncoder *e, cons
 static FLAC__StreamEncoderSeekStatus sought(const FLAC__StreamEncoder *e, FLAC__uint64 to, void *data) { at = to; return FLAC__STREAM_ENCODER_SEEK_STATUS_OK; }
 static FLAC__StreamEncoderTellStatus told(const FLAC__StreamEncoder *e, FLAC__uint64 *place, void *data) { *place = at; return FLAC__STREAM_ENCODER_TELL_STATUS_OK; }
 int encode_start(int rate, int channels, int bits, double frames, const char *title, int bitrate) {
-  if (bits == 32 || !(encoder = FLAC__stream_encoder_new())) return 0;
+  if ((bits != 16 && bits != 24) || !(encoder = FLAC__stream_encoder_new())) return 0;
   FLAC__stream_encoder_set_streamable_subset(encoder, rate <= 48000);
   FLAC__stream_encoder_set_sample_rate(encoder, rate);
   FLAC__stream_encoder_set_channels(encoder, channels);

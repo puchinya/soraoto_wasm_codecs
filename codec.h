@@ -1,4 +1,4 @@
-// The interface that every codec has. One instance reads or writes one file.
+// The interface that every codec has, as `docs/specs/codec-interface.md` defines it. One instance reads or writes one file.
 //
 // Samples are interleaved and take 4 bytes each: an integer of `bits` bits, or a float when `bits` is 32.
 #pragma once

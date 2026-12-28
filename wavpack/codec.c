@@ -9,6 +9,7 @@ static double at;
 static const char *name;
 static int written(void *id, void *bytes, int32_t n) { put(bytes, n, at); at += n; return 1; }
 int encode_start(int rate, int channels, int bits, double frames, const char *title, int bitrate) {
+  if (bits != 16 && bits != 24 && bits != 32) return 0;
   name = title;
   WavpackConfig config = {0};
   config.sample_rate = rate; config.num_channels = channels; config.channel_mask = channels == 1 ? 4 : 3;
@@ -45,5 +46,11 @@ const struct about *decode_start(void) {
   about.frames = frames < 0 ? 0 : frames;
   return (sound = malloc(4 * PART * (int)about.channels)) ? &about : 0;
 }
-int decode(void) { int n = WavpackUnpackSamples(file, sound, PART); return WavpackGetNumErrors(file) ? -1 : n; }
+/** The library takes the end of the file for the end of the sound, wherever it is. */
+int decode(void) {
+  static double done;
+  int n = WavpackUnpackSamples(file, sound, PART);
+  done += n;
+  return WavpackGetNumErrors(file) || (!n && done < about.frames) ? -1 : n;
+}
 const void *decoded(void) { return sound; }

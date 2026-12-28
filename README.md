@@ -39,7 +39,7 @@ for (let part; (part = decoder.read()); ) { /* … */ }
 - できないことと、壊れたファイルは例外になる。
 - `CODECS`に、形式ごとの拡張子、メディアタイプ、使えるビット深度がある。
 
-WASMの関数は[`codec.h`](codec.h)に定める。JavaScriptを使わずに、ほかの言語から直接呼んでもよい。
+共通のインターフェースの仕様は[`docs/specs/codec-interface.md`](docs/specs/codec-interface.md)にある。Cの宣言は[`codec.h`](codec.h)である。JavaScriptを使わずに、ほかの言語から直接呼んでもよい。
 
 ## 作り方
 
@@ -57,7 +57,8 @@ npm test
 
 ## 構成
 
-- `codec.h`: 共通のインターフェース
+- `docs/specs/codec-interface.md`: 共通のインターフェースの仕様
+- `codec.h`: 共通のインターフェースのCの宣言
 - `flac/`、`wavpack/`、`opus/`: 元のライブラリのうち使うファイル(変更なし)と、共通のインターフェースにする`codec.c`
 - `libc/`: ライブラリが使う、Cの標準ライブラリの一部
 - `src/`: JavaScriptのインターフェース
