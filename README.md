@@ -15,7 +15,7 @@ FLAC、WavPack、Opusのエンコーダーとデコーダーを、形式ごと�
 リリースにあるパッケージを入れる。
 
 ```sh
-npm install https://github.com/puchinya/soraoto_wasm_codecs/releases/download/v0.2.0/soraoto-wasm-codecs-0.2.0.tgz
+npm install https://github.com/puchinya/soraoto_wasm_codecs/releases/download/v0.3.0/soraoto-wasm-codecs-0.3.0.tgz
 ```
 
 ```ts
@@ -36,6 +36,7 @@ decoder.close();
 ```
 
 - 1つの`Codec`で、いくつものファイルを同時に書き、読める。
+- Opusのパケットが、ファイルに入らずに1つずつ届くときは、`PacketDecoder`で読む。
 - サンプルは、チャンネルを交互に並べる。16、24ビットは`Int32Array`、32ビットは`Float32Array`とする。
 - `frames`は正確な長さで、エンコードの前に要る。
 - FLACは、最後にファイルの先頭をもう一度書く。ほかは順に書く。
