@@ -56,6 +56,11 @@ interface Exports {
   decoder_read(decoder: number): number;
   decoder_samples(decoder: number): number;
   decoder_delete(decoder: number): void;
+  /** Only Opus has these. */
+  packets_new?(channels: number): number;
+  packets_read?(packets: number, bytes: number, n: number): number;
+  packets_samples?(packets: number): number;
+  packets_delete?(packets: number): void;
 }
 interface Page { put(at: number, n: number, place: number): void; get(at: number, n: number): number; place(): number; size(): number; go(at: number): void }
 
@@ -179,5 +184,29 @@ export class Decoder {
     this.#over = true; this.#decoder = 0;
     if (!this.#codec.crashed) this.#codec.run((x) => x.decoder_delete(decoder));
     this.#codec.forget(this.#file);
+  }
+}
+
+/** Reads Opus packets that come one by one, without a file around them. The first ones have the delay of their encoder. `close` it at the end. */
+export class PacketDecoder {
+  readonly #codec: Codec; readonly #channels: number; #packets = 0;
+  constructor(codec: Codec, channels: number) {
+    this.#codec = codec; this.#channels = channels;
+    this.#packets = codec.run((x) => { if (!x.packets_new) throw new TypeError(`${codec.info.name} has no packets`); return x.packets_new(channels); });
+    if (!this.#packets) throw new RangeError(`${codec.info.name} cannot read packets of ${channels} channels`);
+  }
+  /** The interleaved samples of the next packet, at 48 kHz. Throws when it is broken. */
+  decode(packet: Uint8Array): Float32Array<ArrayBuffer> {
+    if (!this.#packets) throw new Error("this decoder is closed");
+    const codec = this.#codec, at = codec.room(packet.length || 1);
+    new Uint8Array(codec.memory, at, packet.length).set(packet);
+    const n = codec.run((x) => { const n = x.packets_read!(this.#packets, at, packet.length); x.release(at); return n; });
+    if (n < 0) throw new Error("the packet is broken");
+    return new Float32Array(codec.memory, codec.run((x) => x.packets_samples!(this.#packets)), n * this.#channels).slice();
+  }
+  close() {
+    const packets = this.#packets;
+    this.#packets = 0;
+    if (packets && !this.#codec.crashed) this.#codec.run((x) => x.packets_delete!(packets));
   }
 }

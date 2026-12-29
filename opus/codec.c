@@ -170,3 +170,21 @@ int decoder_read(decoder *d) {
 }
 const void *decoder_samples(const decoder *d) { return d->sound; }
 void decoder_delete(decoder *d) { if (!d) return; if (d->opus) opus_decoder_destroy(d->opus); free(d); }
+
+// Packets that come one by one, without Ogg
+struct packets { OpusDecoder *opus; float sound[LONGEST * 2]; };
+EXPORT(packets_new) struct packets *packets_new(int channels) {
+  struct packets *p;
+  int error;
+  if (channels < 1 || channels > 2 || !(p = calloc(1, sizeof *p))) return 0;
+  if ((p->opus = opus_decoder_create(RATE, channels, &error))) return p;
+  free(p);
+  return 0;
+}
+/** The frames of the packet, -1 when it is broken. Without bytes it would be a lost one, which nobody means here. */
+EXPORT(packets_read) int packets_read(struct packets *p, const void *packet, int n) {
+  int frames = n < 1 ? -1 : opus_decode_float(p->opus, packet, n, p->sound, LONGEST, 0);
+  return frames < 0 ? -1 : frames;
+}
+EXPORT(packets_samples) const void *packets_samples(const struct packets *p) { return p->sound; }
+EXPORT(packets_delete) void packets_delete(struct packets *p) { if (!p) return; opus_decoder_destroy(p->opus); free(p); }

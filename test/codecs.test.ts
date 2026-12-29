@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { Codec, Decoder, Encoder, type EncoderOptions, type Samples, infoOf } from "../src/index.ts";
+import { Codec, Decoder, Encoder, PacketDecoder, type EncoderOptions, type Samples, infoOf } from "../src/index.ts";
 
 type Format = "flac" | "wavpack" | "opus";
 const FORMATS: Format[] = ["flac", "wavpack", "opus"], modules = Object.fromEntries(FORMATS.map((f) => [f, new WebAssembly.Module(readFileSync(new URL(`../dist/${f}.wasm`, import.meta.url)))])) as Record<Format, WebAssembly.Module>;
@@ -39,16 +39,16 @@ function read(format: Format, file: Uint8Array) {
 const same = (a: Samples, b: Samples) => Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;
 
 test("all modules have the same interface", () => {
-  const names = (m: WebAssembly.Module) => WebAssembly.Module.exports(m).map((e) => `${e.kind} ${e.name}`).sort();
+  const names = (m: WebAssembly.Module) => WebAssembly.Module.exports(m).filter((e) => !e.name.startsWith("packets_")).map((e) => `${e.kind} ${e.name}`).sort();
   for (const f of FORMATS) { assert.deepEqual(names(modules[f]), names(modules.flac)); assert.ok(WebAssembly.Module.imports(modules[f]).every((i) => ["page", "math"].includes(i.module))); }
 });
 
 test("the modules have what the specification names", () => {
   const spec = readFileSync(new URL("../docs/specs/codec-interface.md", import.meta.url), "utf8"), named = (heading: string) => [...spec.split(`${heading}\n`)[1].split(/^#/m)[0].matchAll(/^\| `(\w+)` \|/gm)].map((m) => m[1]).sort();
-  const own = named("## モジュールが提供するもの"), page = named("### `page`"), math = named("### `math`");
+  const own = named("## モジュールが提供するもの"), packets = named("## パケットの読み取り(Opusだけ)"), page = named("### `page`"), math = named("### `math`");
   const used = { page: new Set<string>(), math: new Set<string>() };
   for (const f of FORMATS) {
-    assert.deepEqual(WebAssembly.Module.exports(modules[f]).map((e) => e.name).sort(), own);
+    assert.deepEqual(WebAssembly.Module.exports(modules[f]).map((e) => e.name).sort(), f === "opus" ? [...own, ...packets].sort() : own);
     for (const i of WebAssembly.Module.imports(modules[f])) used[i.module as "page"].add(i.name);
   }
   assert.deepEqual([...used.page].sort(), page); for (const name of used.math) assert.ok(math.includes(name), name);
@@ -161,6 +161,27 @@ test("many files at the same time", () => {
     readers.forEach((d) => d.close());
     heard.forEach((parts, k) => { const own = read(f, files[k]).samples; let at = 0; for (const p of parts) { assert.ok(same(p, own.slice(at, at + p.length) as Samples), `${f} ${k}`); at += p.length; } assert.equal(at, own.length); });
   }
+});
+
+/** The packets of an Ogg file, without its two heads, and the delay of the encoder. */
+function packetsOf(file: Uint8Array) {
+  const list: number[][] = [[]];
+  for (let p = 0; p < file.length;) { const laces = file[p + 26]; let at = p + 27 + laces; for (let i = 0; i < laces; i++) { const n = file[p + 27 + i]; list.at(-1)!.push(...file.subarray(at, at + n)); at += n; if (n < 255) list.push([]); } p = at; }
+  const [head, , ...packets] = list.slice(0, -1).map((b) => Uint8Array.from(b));
+  return { packets, skip: head[10] | head[11] << 8 };
+}
+test("Opus packets without a file give the sound of the file", () => {
+  for (const channels of [1, 2]) {
+    const options = { sampleRate: 48000, channels, bitDepth: 32 as const, frames: 30000, bitrate: 96000 }, file = write("opus", options, sound(options)), { packets, skip } = packetsOf(file), whole = read("opus", file).samples, codec = new Codec(modules.opus);
+    // Two at the same time do not disturb each other.
+    const a = new PacketDecoder(codec, channels), b = new PacketDecoder(codec, channels), parts = packets.map((p, i) => { if (i % 3 === 0) b.decode(p); return a.decode(p); }), all = Float32Array.from(parts.flatMap((p) => [...p]));
+    assert.ok(parts.every((p) => p.length === 960 * channels));
+    assert.ok(same(all.slice(skip * channels, skip * channels + whole.length), whole));
+    assert.throws(() => a.decode(new Uint8Array(0)), /broken/); assert.throws(() => a.decode(Uint8Array.of(255, 255)), /broken/);
+    a.close(); a.close(); b.close(); assert.throws(() => a.decode(packets[0]), /closed/);
+    const size = () => codec.memory.byteLength, before = size(); for (let i = 0; i < 40; i++) { const p = new PacketDecoder(codec, channels); p.decode(packets[0]); p.close(); } assert.equal(size(), before);
+  }
+  assert.throws(() => new PacketDecoder(codecs.opus, 3), RangeError); assert.throws(() => new PacketDecoder(codecs.flac, 1), TypeError);
 });
 
 test("closed files give their memory back", () => {
