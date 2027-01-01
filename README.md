@@ -1,6 +1,6 @@
 # soraoto_wasm_codecs
 
-FLAC、WavPack、Opusのエンコーダーとデコーダーを、形式ごとの小さなWebAssemblyにしたもの。ブラウザとNode.jsで動く。[soraoto](https://github.com/puchinya/soraoto_dsl)の書き出しと読み込みのために作った。
+FLAC、WavPack、Opusのエンコーダーとデコーダーを、形式ごとの小さなWebAssemblyにしたもの。ブラウザとNode.jsで動く。[Soraoto](https://github.com/puchinya/soraoto_dsl)の書き出しと読み込みのために作った。
 
 どの形式も同じインターフェースで使う。替えるのは、読み込むWASMだけである。
 
